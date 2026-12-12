@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f6f3">
+  <meta name="theme-color" content="#f3f6f4">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <title>TOTP 计算器</title>
   <link rel="stylesheet" href="./styles.css">
@@ -11,9 +11,15 @@
 </head>
 <body>
   <main>
-    <header>
-      <h1><span translate="no">TOTP</span> <span>计算器</span></h1>
-    </header>
+    <h1>
+      <svg class="dial" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+        <path d="M18 2v5 M34 18h-5 M31.86 26l-3.47-2 M26 31.86l-2-3.47 M18 34v-5 M10 31.86l2-3.47 M4.14 26l3.47-2 M2 18h5 M4.14 10l3.47 2 M10 4.14l2 3.47"/>
+        <path d="M26 4.14l-2 3.47 M31.86 10l-3.47 2" opacity=".35"/>
+        <path d="M18 18l6-6"/>
+        <circle cx="18" cy="18" r="2.25" fill="currentColor" stroke="none"/>
+      </svg>
+      <span><span translate="no">TOTP</span> 计算器</span>
+    </h1>
 
     <section class="card" aria-label="生成验证码">
       <div class="field-heading">
@@ -21,29 +27,56 @@
         <button id="clear" class="text-button" type="button" disabled>清空</button>
       </div>
       <span id="secret-hint" class="visually-hidden">格式为 Base32。</span>
-      <input id="secret" name="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
-        spellcheck="false" maxlength="4096" placeholder="粘贴 Base32 密钥"
-        aria-describedby="secret-hint error privacy" disabled>
+      <div class="key-field">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 13a5.5 5.5 0 1 0-3-3L3 18v3h4v-3h3v-2z"/>
+          <circle cx="16.75" cy="7.25" r=".75"/>
+        </svg>
+        <input id="secret" name="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+          spellcheck="false" maxlength="4096" placeholder="粘贴 Base32 绑定密钥"
+          aria-describedby="secret-hint error privacy" disabled>
+      </div>
       <p id="error" class="error" role="status"></p>
 
       <div class="readout">
-        <div class="code-cell">
-          <output id="code" aria-label="动态验证码" aria-live="off" translate="no"></output>
-        </div>
-        <button id="copy" class="primary" type="button" disabled>复制</button>
-        <div class="timer">
-          <progress id="progress" aria-label="当前验证码剩余时间" max="30" value="0"></progress>
-          <div class="timer-ticks" aria-hidden="true">
-            <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        <div class="field-heading">
+          <label for="code">动态验证码</label>
+          <div class="timer">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 7v5l3 2"/>
+            </svg>
+            <span id="remaining" role="timer"></span>
           </div>
         </div>
-        <span id="remaining"></span>
+        <div class="code-cell">
+          <output id="code" aria-live="off" translate="no"></output>
+        </div>
+        <progress id="progress" aria-hidden="true" max="30" value="0"></progress>
+        <button id="copy" class="primary" type="button" disabled>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <g class="copy-icon">
+              <rect x="8" y="8" width="13" height="13" rx="2.5"/>
+              <path d="M15 5V4.5A1.5 1.5 0 0 0 13.5 3H5a2 2 0 0 0-2 2v8.5A1.5 1.5 0 0 0 4.5 15H5"/>
+            </g>
+            <path class="check-icon" d="m4 12 5 5L20 6"/>
+          </svg>
+          <span>复制验证码</span>
+        </button>
       </div>
-      <p id="feedback" class="feedback" role="status"></p>
+      <div class="feedback-slot">
+        <p id="feedback" role="status"></p>
+      </div>
     </section>
     <footer>
-      <p id="privacy">密钥仅在本页处理，不上传、不保存。</p>
-      <span class="version">v0.1.4</span>
+      <p id="privacy">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="5" y="10" width="14" height="11" rx="2.5"/>
+          <path d="M8 10V7a4 4 0 0 1 8 0v3 M12 14.5v2"/>
+        </svg>
+        密钥仅在本页处理，不上传、不保存。
+      </p>
+      <span class="version">v0.1.5</span>
     </footer>
   </main>
 </body>

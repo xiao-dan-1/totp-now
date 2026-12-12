@@ -4,6 +4,7 @@ import { decodeBase32, generateTotp } from './totp.js';
 const secret = document.getElementById('secret');
 const clearButton = document.getElementById('clear');
 const copy = document.getElementById('copy');
+const copyLabel = copy.querySelector('span');
 const code = document.getElementById('code');
 const progress = document.getElementById('progress');
 const readout = progress.closest('.readout');
@@ -18,18 +19,30 @@ function start(config, subtle, clipboard) {
   let windowStartMs = null;
   let currentCode = '';
   let hasGeneratedCode = false;
+  let copiedTimer;
 
   function showFeedback(message, visible = false) {
     feedback.classList.toggle('visually-hidden', !visible);
     feedback.textContent = message;
   }
 
+  function setCopied(copied) {
+    window.clearTimeout(copiedTimer);
+    copy.classList.toggle('is-copied', copied);
+    copyLabel.textContent = copied ? '已复制' : '复制验证码';
+    if (copied) {
+      copiedTimer = window.setTimeout(() => setCopied(false), 1800);
+    }
+  }
+
   function clearCode(placeholder = '') {
     currentCode = '';
     code.textContent = placeholder;
     code.classList.toggle('code-pending', placeholder !== '');
-    copy.textContent = '复制';
-    copy.disabled = true;
+    setCopied(false);
+    // Keep keyboard focus on the button during an automatic refresh.
+    copy.disabled = !hasGeneratedCode;
+    copy.setAttribute('aria-disabled', 'true');
   }
 
   function resetResult() {
@@ -43,7 +56,7 @@ function start(config, subtle, clipboard) {
     secret.removeAttribute('aria-invalid');
     clearCode();
     progress.value = 0;
-    remaining.textContent = '';
+    remaining.textContent = `每 ${config.periodSeconds} 秒更新`;
     readout.classList.remove('is-expiring');
   }
 
@@ -52,10 +65,14 @@ function start(config, subtle, clipboard) {
 
     const nowMs = Date.now();
     const startMs = Math.floor(nowMs / periodMs) * periodMs;
-    const secondsLeft = (startMs + periodMs - nowMs) / 1000;
-    progress.value = secondsLeft;
-    remaining.textContent = `剩余 ${Math.ceil(secondsLeft)} 秒`;
-    readout.classList.toggle('is-expiring', secondsLeft <= expiryWarningSeconds);
+    const secondsLeft = Math.ceil((startMs + periodMs - nowMs) / 1000);
+    if (progress.value !== secondsLeft) {
+      const expiring = secondsLeft <= expiryWarningSeconds;
+      progress.value = secondsLeft;
+      const seconds = String(secondsLeft).padStart(2, '0');
+      remaining.textContent = expiring ? `${secondsLeft} 秒后更新` : `剩余 ${seconds} 秒`;
+      readout.classList.toggle('is-expiring', expiring);
+    }
     if (windowStartMs === startMs) return;
 
     windowStartMs = startMs;
@@ -70,10 +87,15 @@ function start(config, subtle, clipboard) {
         return;
       }
       currentCode = result;
-      code.textContent = `${result.slice(0, 3)} ${result.slice(3)}`;
+      // A visual gap keeps manually copied codes free of whitespace.
+      const lastDigits = document.createElement('span');
+      lastDigits.textContent = result.slice(3);
+      code.replaceChildren(result.slice(0, 3), lastDigits);
       code.classList.remove('code-pending');
       copy.disabled = false;
-      if (!hasGeneratedCode) {
+      copy.removeAttribute('aria-disabled');
+      // Announce the first result or a retry, never every automatic refresh.
+      if (!hasGeneratedCode || feedback.textContent) {
         showFeedback('验证码已生成，可复制。');
         hasGeneratedCode = true;
       }
@@ -139,11 +161,11 @@ function start(config, subtle, clipboard) {
     try {
       await clipboard.writeText(currentCode);
     } catch {
-      message = '无法访问剪贴板，请手动复制验证码。';
+      message = '复制失败，请手动复制验证码。';
     }
     if (copiedRevision !== revision || copiedWindowMs !== windowStartMs) return;
     const copied = message === '已复制';
-    copy.textContent = copied ? message : '复制';
+    setCopied(copied);
     showFeedback(message, !copied);
   });
 
@@ -154,6 +176,7 @@ function start(config, subtle, clipboard) {
   window.addEventListener('pagehide', clearSecret);
   window.setInterval(refresh, 200);
   progress.max = config.periodSeconds;
+  progress.style.setProperty('--period', config.periodSeconds);
   clearSecret();
   secret.disabled = false;
 }
