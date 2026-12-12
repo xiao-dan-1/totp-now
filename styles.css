@@ -8,13 +8,13 @@ body {
 }
 input, button {
   min-width: 0;
+  min-height: 2.75rem;
   border: 0;
   font: inherit;
   color: inherit;
   background: transparent;
 }
 button {
-  min-height: 2.75rem;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;

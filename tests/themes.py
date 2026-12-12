@@ -59,6 +59,10 @@ def check_themes(page, url):
 
     page.goto(url)
     expect(theme).to_have_value("original")
+    page.keyboard.press("Tab")
+    expect(theme).to_be_focused()
+    page.keyboard.press("Tab")
+    expect(secret).to_be_focused()
     secret.fill(KEY)
     expect(code).to_have_text("081804")
     for i in range(50):
@@ -70,7 +74,12 @@ def check_themes(page, url):
         if i < len(THEMES):
             if THEMES[i] == "spectrum":
                 expect(page.locator("canvas")).to_have_count(2)
-            copy.click()
+            secret.focus()
+            page.keyboard.press("Tab")
+            expect(page.locator("#clear")).to_be_focused()
+            page.keyboard.press("Tab")
+            expect(copy).to_be_focused()
+            page.keyboard.press("Enter")
     assert page.evaluate("window.writes") == ["081804"] * len(THEMES)
 
     # Cross the exact 30-second boundary, then resume a tab with its timer paused.
@@ -130,6 +139,42 @@ def check_themes(page, url):
     assert not errors, errors
 
 
+def check_mobile(browser, url):
+    page = browser.new_page(is_mobile=True, has_touch=True, reduced_motion="reduce",
+                            viewport={"width": 320, "height": 568})
+    page.add_init_script("""
+      Date.now = () => 1234567890000;
+      window.writes = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: async text => window.writes.push(text) }
+      });
+    """)
+    page.goto(url)
+    secret = page.locator("#secret")
+    for name in THEMES:
+        page.select_option("#theme", name)
+        expect(page.locator("html")).to_have_attribute("data-theme", name)
+        for width, height in [(320, 568), (568, 320), (390, 844), (844, 390)]:
+            page.set_viewport_size({"width": width, "height": height})
+            secret.tap()
+            expect(secret).to_be_focused()
+            secret.fill(KEY)
+            expect(page.locator("#code")).to_have_text("005924")
+            page.evaluate("document.fonts.ready")
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (name, width)
+            for selector in ["#theme", "#secret", "#clear", "#copy"]:
+                box = page.locator(selector).bounding_box()
+                assert box and min(box["width"], box["height"]) >= 44, (name, width, selector, box)
+                assert box["x"] >= 0 and box["x"] + box["width"] <= width, (name, width, selector)
+            page.locator("#copy").tap()
+            assert page.evaluate("window.writes.splice(0)") == ["005924"], (name, width)
+            page.locator("#clear").tap()
+            expect(secret).to_have_value("")
+            expect(page.locator("#code")).to_be_empty()
+            expect(page.locator("#copy")).to_be_disabled()
+    page.close()
+
+
 def check_request(request, url, errors):
     if not request.url.startswith(url) or KEY in request.url or KEY in (request.post_data or ""):
         errors.append("Unexpected request or test key in request")
@@ -141,7 +186,9 @@ if __name__ == "__main__":
         Thread(target=server.serve_forever, daemon=True).start()
         try:
             with pw.chromium.launch(channel="chrome", headless=True) as browser:
-                check_themes(browser.new_page(), f"http://127.0.0.1:{server.server_port}/")
+                url = f"http://127.0.0.1:{server.server_port}/"
+                check_themes(browser.new_page(), url)
+                check_mobile(browser, url)
         finally:
             server.shutdown()
-    print("Four themes passed.")
+    print("Four themes passed on desktop and emulated mobile.")

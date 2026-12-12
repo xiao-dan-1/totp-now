@@ -39,7 +39,7 @@
   }
   input:focus { outline: none; }
   input::placeholder { color: #514841; opacity: 1; letter-spacing: normal; }
-  #clear { flex: none; padding: .5em .85em; min-height: 2.65rem; font-size: .9375rem; }
+  #clear { flex: none; padding: .5em .85em; font-size: .9375rem; }
   #clear:disabled { display: none; }
   #clear:hover { text-decoration: underline; text-underline-offset: .25em; }
   .card, .readout, .display, .actions, .feedback-slot { display: contents; }
