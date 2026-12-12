@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <!-- Four stepped corners and a stretchable middle for the hanging sign. -->
+  <path fill="#241540" d="M9 0h46v1h2v2h2v2h2v2h2v2h1v46h-1v2h-2v2h-2v2h-2v2h-2v1H9v-1H7v-2H5v-2H3v-2H1v-2H0V9h1V7h2V5h2V3h2V1h2z"/>
+  <path fill="#653c84" d="M9 1h46v1h2v2h2v2h2v2h1v1h1v45h-1v2h-2v2h-2v2h-2v2H8v-2H6v-2H4v-2H2v-2H1V9h1V8h1V6h2V4h2V2h2z"/>
+  <path fill="#b877ae" d="M9 1h46v1H9zM1 10h1v39H1zm61 0h1v39h-1zM8 61h48v1H8zM7 2h2v1H7zM5 4h2v1H5zM55 2h2v1h-2zm2 2h2v1h-2z"/>
+  <path fill="#3e235f" d="M10 2h44v1h2v2h2v2h2v2h2v45h-2v2h-2v2h-2v2h-2v1H10v-1H8v-2H6v-2H4v-2H2V9h2V7h2V5h2V3h2z"/>
+  <path fill="#f5c680" d="M10 3h44v1h1v2h2v2h2v2h2v43h-2v2h-2v2h-2v2h-1v1H10v-1H9v-2H7v-2H5v-2H3V10h2V8h2V6h2V4h1z"/>
+  <path fill="#ffefcc" d="M10 3h44v1h1v2h2v2h2v2h2v42h-2v2h-2v2h-2v2h-1v1H10v-1H9v-2H7v-2H5v-2H3V10h2V8h2V6h2V4h1z"/>
+  <path fill="#fff8e0" d="M10 3h44v1H10zM3 10h1v42H3zM5 8h1v2H5zm2-2h1v2H7zm2-2h1v2H9z"/>
+</svg>

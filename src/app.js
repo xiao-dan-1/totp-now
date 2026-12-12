@@ -1,5 +1,6 @@
 import { expiryWarningSeconds, loadConfig } from './config.js';
 import { decodeBase32, generateTotp } from './totp.js';
+import { setupThemes } from './themes.js';
 
 const secret = document.getElementById('secret');
 const clearButton = document.getElementById('clear');
@@ -20,15 +21,18 @@ function start(config, subtle, clipboard) {
   let currentCode = '';
   let hasGeneratedCode = false;
   let copiedTimer;
+  const theme = setupThemes(() => void refresh());
+  if (!subtle) throw new Error('请通过 HTTPS 或 localhost 打开此页面。');
 
   function showFeedback(message, visible = false) {
     feedback.classList.toggle('visually-hidden', !visible);
     feedback.textContent = message;
   }
 
-  function setCopied(copied) {
+  function setCopied(copied, failed = false) {
     window.clearTimeout(copiedTimer);
     copy.classList.toggle('is-copied', copied);
+    copy.classList.toggle('is-failed', failed);
     copyLabel.textContent = copied ? '已复制' : '复制验证码';
     if (copied) {
       copiedTimer = window.setTimeout(() => setCopied(false), 1800);
@@ -56,23 +60,34 @@ function start(config, subtle, clipboard) {
     secret.removeAttribute('aria-invalid');
     clearCode();
     progress.value = 0;
-    remaining.textContent = `每 ${config.periodSeconds} 秒更新`;
-    readout.classList.remove('is-expiring');
+    const period = document.createElement('strong');
+    period.textContent = config.periodSeconds;
+    remaining.replaceChildren('每 ', period, ' 秒更新');
+    readout.classList.remove('is-active', 'is-expiring');
+    readout.style.removeProperty('--life');
+    theme.reset();
   }
 
-  async function refresh() {
+  async function refresh(tick = false) {
     if (!key) return;
 
     const nowMs = Date.now();
     const startMs = Math.floor(nowMs / periodMs) * periodMs;
-    const secondsLeft = Math.ceil((startMs + periodMs - nowMs) / 1000);
+    const remainingMs = startMs + periodMs - nowMs;
+    const secondsLeft = Math.ceil(remainingMs / 1000);
+    const continuous = tick && windowStartMs === startMs && Math.abs(progress.value - secondsLeft) <= 1;
+    const rollover = tick && windowStartMs === startMs - periodMs && nowMs - startMs < 400;
     if (progress.value !== secondsLeft) {
       const expiring = secondsLeft <= expiryWarningSeconds;
       progress.value = secondsLeft;
-      const seconds = String(secondsLeft).padStart(2, '0');
-      remaining.textContent = expiring ? `${secondsLeft} 秒后更新` : `剩余 ${seconds} 秒`;
+      const seconds = document.createElement('strong');
+      seconds.textContent = String(secondsLeft).padStart(expiring ? 1 : 2, '0');
+      remaining.replaceChildren(expiring ? '' : '剩余 ', seconds, expiring ? ' 秒后更新' : ' 秒');
+      readout.classList.add('is-active');
       readout.classList.toggle('is-expiring', expiring);
+      readout.style.setProperty('--life', progress.position);
     }
+    theme.update({ fraction: remainingMs / periodMs, step: progress.position, continuous, rollover });
     if (windowStartMs === startMs) return;
 
     windowStartMs = startMs;
@@ -165,26 +180,26 @@ function start(config, subtle, clipboard) {
     }
     if (copiedRevision !== revision || copiedWindowMs !== windowStartMs) return;
     const copied = message === '已复制';
-    setCopied(copied);
+    setCopied(copied, !copied);
     showFeedback(message, !copied);
   });
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void refresh();
   });
-  window.addEventListener('pageshow', refresh);
+  window.addEventListener('pageshow', () => void refresh());
   window.addEventListener('pagehide', clearSecret);
-  window.setInterval(refresh, 200);
+  window.setInterval(() => void refresh(true), 200);
   progress.max = config.periodSeconds;
   progress.style.setProperty('--period', config.periodSeconds);
   clearSecret();
+  if (!CSS.supports('-webkit-text-security', 'disc')) secret.type = 'password';
   secret.disabled = false;
 }
 
 try {
   const config = loadConfig();
   const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw new Error('请通过 HTTPS 或 localhost 打开此页面。');
   start(config, subtle, navigator.clipboard);
 } catch (failure) {
   error.textContent = failure.message;

@@ -1,0 +1,391 @@
+@property --sweep {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 1turn;
+}
+
+:where(html[data-theme="spectrum"]) {
+  color-scheme: dark;
+  font-family: "Segoe UI Variable", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #fafbff;
+  background: #020410;
+  --accent: #a0eaff;
+  --muted: #abb5ce;
+  --warning: #ffca83;
+  --error: #ffab9c;
+
+  ::selection { background: #c7e5ff; color: #05143a; }
+
+  body {
+    background: radial-gradient(ellipse at 56% 42%, #192339, #080b13 75%);
+  }
+
+  main {
+    position: relative;
+    isolation: isolate;
+    display: grid;
+    width: min(92vw, 45rem);
+    min-height: min(90svh, 27rem);
+    grid-template-columns: max(41%, 14rem) minmax(0, 1fr);
+    grid-template-rows: 1fr auto auto 1fr;
+    grid-template-areas: "title readout" "field readout" "actions readout" "footer readout";
+    padding-block: clamp(1.5rem, 5svh, 2rem);
+  }
+
+  /* One glass face over both the controls and the optical display. */
+  main::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 max(-2.5rem, -3vw);
+    border: 1px solid transparent;
+    border-radius: clamp(.875rem, 2.1vw, 1.5rem);
+    background:
+      radial-gradient(ellipse at 71% 46%, #0a163362 10%, transparent 58%) padding-box,
+      linear-gradient(122deg, #171e2e, #090e1b 35%, #030616 55%, #01030d) padding-box,
+      linear-gradient(138deg, #abc0db, #364561 34%, #132039 53%, #536580 94%, #878da6) border-box;
+    box-shadow:
+      inset 0 1px 1px #e2eeff25,
+      inset 0 -2px 1px #0008,
+      0 1px 2px 1px #01030b,
+      0 5px 0 #141c2c,
+      0 6px 1px #000d,
+      0 18px 36px -7px #000b;
+    pointer-events: none;
+  }
+
+  header { margin-bottom: 2rem; }
+  h1 {
+    font-size: clamp(1.375rem, 3.3vw, 1.875rem);
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: .015em;
+  }
+
+  .field { grid-area: field; }
+  .field label {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+  button { padding: .5rem .75rem; }
+
+  .key-field {
+    display: flex;
+    align-items: center;
+    margin-top: .55rem;
+    border-bottom: 2px solid #bac5de;
+  }
+  .key-field:has([aria-invalid="true"]) {
+    --accent: var(--error);
+    border-color: var(--error);
+  }
+  .key-field:has(input:focus) {
+    border-color: var(--accent);
+    box-shadow: 0 1px var(--accent), 0 .45rem .55rem -.5rem var(--accent);
+  }
+
+  input {
+    min-width: 0;
+    flex: 1;
+    padding: .6em 0;
+    border: none;
+    background: transparent;
+    font-size: 1.125rem;
+    line-height: 1.5;
+    caret-color: var(--accent);
+  }
+  input::placeholder {
+    color: var(--muted);
+    font-size: .8em;
+    opacity: 1;
+  }
+  input:focus-visible { outline: none; }
+  .text-button {
+    padding-inline: .5em;
+    margin-left: .5rem;
+    background: transparent;
+    font-size: 1rem;
+    color: #e3e9fa;
+  }
+  .text-button:disabled { display: none; }
+  .text-button:hover { color: var(--accent); }
+  .text-button:active { color: #83baff; }
+
+  .error, .feedback-slot {
+    min-height: 4.25em;
+    padding-top: .55em;
+    font-size: .8125rem;
+    line-height: 1.5;
+    color: var(--error);
+  }
+  .error { text-wrap: balance; }
+  .feedback-slot { text-align: center; }
+
+  .card, .readout { display: contents; }
+  .display {
+    grid-area: readout;
+    position: relative;
+    container-type: inline-size;
+    place-self: center;
+    width: min(109%, 100svh);
+    aspect-ratio: 1;
+    margin-block: max(-5svh, -2rem);
+    pointer-events: none;
+  }
+  .optics, .ribbons, .ribbons canvas, .cursor {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .optics {
+    display: block;
+    --light: #a9f8ff;
+    --fade: #0004;
+    background:
+      radial-gradient(closest-side, #030719 44%, #071330 57%, #112e5f66 63%, transparent 86%),
+      radial-gradient(closest-side, transparent 87%, #76c4ff33 87.4%, transparent 88%, transparent 92%, #aecfff14 92.4%, transparent 93%);
+    overflow: clip;
+    transition-property: none;
+  }
+  /* The thin outer scale carries time even in the dimmest part of the glass. */
+  .is-active .optics::before {
+    background:
+      repeating-conic-gradient(from -.2deg, #dbf4ff 0 .4deg, transparent .4deg 60deg),
+      radial-gradient(closest-side, #050b1b 96%, transparent 96%),
+      conic-gradient(var(--light) var(--sweep), #526684 0);
+    mask:
+      radial-gradient(closest-side, transparent 93%, black 93% 99%, transparent 99%),
+      repeating-conic-gradient(from -.35deg, black 0 .7deg, transparent .75deg 12deg);
+    mask-composite: intersect;
+  }
+  /* Thirty fine divisions, with a longer mark at each five-second interval. */
+  .optics::before {
+    content: "";
+    position: absolute;
+    inset: 4.8%;
+    border-radius: 50%;
+    background:
+      repeating-conic-gradient(from -.18deg, #c8e7ffb0 0 .36deg, transparent .36deg 60deg),
+      radial-gradient(closest-side, #040817 96%, transparent 96%),
+      repeating-conic-gradient(from -.15deg, #9bbde07d 0 .3deg, transparent .3deg 12deg);
+    mask: radial-gradient(closest-side, transparent 93%, black 93%, black 99%, transparent 99%);
+  }
+
+  .readout.is-active .ribbons {
+    mask-image: conic-gradient(#000 var(--sweep), var(--fade) calc(var(--sweep) + 4deg),
+      #0002 354deg, #000 360deg);
+  }
+  .is-expiring .optics {
+    --fade: #0002;
+  }
+  .is-expiring .cursor::after {
+    background:
+      radial-gradient(ellipse 32% 5%, #fffde2, transparent),
+      radial-gradient(ellipse 46% 42%, #ffe2a8, #ff692e80 40%, transparent 80%);
+  }
+  .is-active .optics::after {
+    content: "";
+    position: absolute;
+    inset: 13%;
+    border-radius: 50%;
+    border: 1px solid var(--light);
+    mask-image: conic-gradient(#0004, #0004 calc(var(--sweep) - 16deg), #000b var(--sweep), transparent 0);
+  }
+  .cursor { display: none; }
+  .is-active .cursor {
+    display: block;
+    transform: rotate(var(--sweep));
+  }
+  /* The moving caustic is rotated with the pointer. Its center stays off the text. */
+  .cursor::after {
+    content: "";
+    position: absolute;
+    inset: 7.5% 35% auto;
+    height: 11%;
+    background:
+      radial-gradient(ellipse 24% 4% at 50% 50%, white, transparent),
+      radial-gradient(ellipse 36% 15% at 44% 47%, #66ccff9e, transparent),
+      radial-gradient(ellipse 31% 12% at 56% 54%, #ff797777, transparent),
+      radial-gradient(ellipse 49% 43%, var(--light), transparent 82%);
+    mix-blend-mode: screen;
+    opacity: .78;
+  }
+  .cursor::before {
+    content: "";
+    position: absolute;
+    top: 13%;
+    left: 50%;
+    width: 1.2%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 .5cqi .2cqi var(--light), 0 0 2cqi .7cqi var(--light);
+  }
+
+  output {
+    display: block;
+    position: absolute;
+    inset-inline: 20%;
+    top: 48%;
+    transform: translateY(-50%);
+    text-align: center;
+    font-size: 14.4cqi;
+    font-family: "Segoe UI Variable Display", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    letter-spacing: .018em;
+    line-height: 1.18;
+    text-shadow: 0 0 .14em #cbdfff4d;
+    pointer-events: auto;
+  }
+  output span { margin-inline-start: .29em; }
+  output:empty::before {
+    content: "––– –––" / "";
+    font: 500 .69em/1 Arial, sans-serif;
+    color: #e0eaff;
+    letter-spacing: .25em;
+    padding-inline-start: .25em;
+    vertical-align: middle;
+  }
+  .code-pending {
+    color: var(--muted);
+    font-size: clamp(.9375rem, 3cqi, 1.75rem);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  #remaining {
+    position: absolute;
+    inset-inline: 20%;
+    top: 59%;
+    text-align: center;
+    color: #d8e2fb;
+    font-size: max(1rem, 3.55cqi);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
+    letter-spacing: .045em;
+  }
+  .is-expiring #remaining { color: var(--warning); }
+  .is-expiring .optics { --light: var(--warning); }
+
+  .actions { grid-area: actions; }
+  .primary {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: .6em;
+    width: 100%;
+    min-height: 3.5rem;
+    padding: .72em .8em;
+    font-size: 1.125rem;
+    font-weight: 600;
+    border-radius: 5rem;
+    background: linear-gradient(110deg, #e0e7ff, #fff 37%, #dcf4ff 75%, #f4e7ff);
+    color: #080c1a;
+  }
+  .primary[aria-disabled="true"], .primary:disabled {
+    color: var(--muted);
+    background: #151c30;
+    cursor: default;
+  }
+  .primary:not([aria-disabled]):enabled:hover { box-shadow: 0 0 1.65rem #9ad8ff46; }
+  .primary:not([aria-disabled]):enabled:active { background: #c1deff; }
+
+  footer, #privacy {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+  }
+  footer {
+    grid-area: footer;
+    align-self: end;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    color: #cfdaed;
+    font-size: .8125rem;
+    line-height: 1.5;
+  }
+  .version {
+    font-variant-numeric: tabular-nums;
+    font-size: .8125rem;
+    color: var(--muted);
+  }
+
+  @media (max-width: 43rem) and (min-width: 35.01rem) and (aspect-ratio > 1) {
+    h1 { font-size: 1.375rem; }
+    .theme-picker span { display: none; }
+  }
+  @media (max-aspect-ratio: 1/1) and (max-width: 45rem), (max-width: 35rem) {
+    main {
+      width: min(88vw, 32rem);
+      min-height: 100svh;
+      align-content: center;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr auto auto;
+      grid-template-areas: "title" "field" "readout" "actions" "footer";
+      padding-block: clamp(1.25rem, 4svh, 3rem);
+    }
+    main::before { inset-block: min(1.4svh, .875rem); }
+    h1 { font-size: clamp(1.5rem, 7vw, 2.25rem); }
+    header { margin-bottom: 4svh; }
+    .field label { font-size: 1rem; }
+    .key-field { margin-top: .15rem; }
+    input { padding-block: .37em; }
+    .error { min-height: 3.65em; }
+    .feedback-slot { min-height: 2.65em; }
+    .display { width: min(112%, max(17rem, 88svh - 15.5rem)); margin-block: -1rem; }
+    footer { font-size: .75rem; }
+  }
+  @media (max-width: 35rem) and (max-height: 42rem) {
+    main { padding-block: .875rem; }
+    header { margin-bottom: 1rem; }
+    .display { width: min(112%, max(17rem, 100svh - 17.5rem)); }
+    .primary { min-height: 3rem; }
+  }
+  @media (min-width: 35.01rem) and (max-height: 29rem) {
+    main {
+      grid-template-columns: max(40%, 14rem) minmax(0, 1fr);
+      padding-block: 3svh;
+    }
+    h1 { font-size: 1.5rem; }
+    header { margin-bottom: .75rem; }
+    .field label { font-size: 1rem; }
+    .key-field { margin-top: 0; }
+    input { padding-block: .25em; }
+    .display { width: min(105%, 100svh); margin-block: -3svh; }
+    .feedback-slot { min-height: 2.65em; }
+    .primary { min-height: 3rem; padding: .5rem; }
+    footer { font-size: .75rem; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    /* Only the foreground glass moves relative to the time scale. */
+    .is-active .prism { transform: rotate(calc(14deg * sin(var(--sweep)))); }
+    .optics.sweeping { transition: --sweep .2s linear; }
+    .primary { transition: box-shadow 150ms ease-out; }
+    .text-button { transition: color 150ms ease-out; }
+  }
+  @media (forced-colors: active) {
+    button { border: 1px solid ButtonText; }
+    :focus-visible, input:focus-visible { outline: 2px solid Highlight; }
+    .optics { display: none; }
+    .is-active progress {
+      display: block;
+      position: absolute;
+      appearance: none;
+      clip-path: none;
+      border: 1px solid CanvasText;
+      width: 55%;
+      height: .75rem;
+      left: 22.5%;
+      top: 70%;
+    }
+    progress::-webkit-progress-bar { background: Canvas; }
+    progress::-webkit-progress-value { forced-color-adjust: none; background: Highlight; }
+    progress::-moz-progress-bar { forced-color-adjust: none; background: Highlight; }
+  }
+}

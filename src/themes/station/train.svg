@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 224 31" shape-rendering="crispEdges">
+  <defs>
+    <g id="coach">
+      <path fill="#23163d" d="M0 6h1V4h42v2h1v22h-5v3H29v-2H15v2H5v-3H0z"/>
+      <path fill="#68395c" d="M1 8h42v18H1z"/>
+      <path fill="#e49061" d="M1 7h42v2H1zm0 15h42v2H1z"/>
+      <path fill="#ffc567" d="M1 7h42v1H1zm0 15h42v1H1z"/>
+      <path fill="#49244b" d="M1 9h42v3H1z"/>
+      <path fill="#553559" d="M4 27h7v1H4zm13 0h11v1H17zm16 0h7v1h-7z"/>
+      <path fill="#b16b75" d="M1 8h1v13H1zm40 0h1v13h-1z"/>
+      <path fill="#f4a756" d="M4 11h15v9H4zm21 0h15v9H25z"/>
+      <path fill="#ffe177" d="M4 12h14v7H4zm21 0h14v7H25z"/>
+      <path fill="#fff4ae" d="M6 13h3v5H6zm9 0h2v4h-2zm10 1h2v4h-2zm10-1h3v6h-3z"/>
+      <path fill="#8e565e" d="M10 11h2v9h-2zm21 0h2v9h-2z"/>
+      <path fill="#34204a" d="M20 9h4v17h-4z"/>
+      <path fill="#da8663" d="M21 12h2v7h-2z"/>
+      <path fill="#ffdb86" d="M21 13h1v5h-1z"/>
+      <path fill="#341d48" d="M5 2h12v2H5zm22 0h12v2H27z"/>
+      <path fill="#9c5670" d="M5 2h12v1H5zm22 0h12v1H27z"/>
+    </g>
+    <g id="cab">
+      <path fill="#23163d" d="M0 11h2V8h2V6h2V4h37v2h1v22h-5v3H29v-2H16v2H5v-3H2v-1H0z"/>
+      <path fill="#6b3c60" d="M1 11h2V8h3V6h36v20H2v-1H1z"/>
+      <path fill="#ffba56" d="M1 11h2V9h2V7h2V6h35v2H7v1H5v2H3v8H1zm0 10h18v1h23v2H19v1H1z"/>
+      <path fill="#ee9661" d="M1 18h18v4H1z"/>
+      <path fill="#352043" d="M4 11h13v7H3v-5h1zm3-3h8v2H7zm12 1h4v17h-4z"/>
+      <path fill="#ffc25b" d="M8 8h6v1H8zm12 4h2v7h-2zm5-1h15v9H25z"/>
+      <path fill="#ffdf79" d="M25 12h14v7H25z"/>
+      <path fill="#fff5a9" d="M5 8h2v1H5zm-2 2h2v1H3zm17 3h1v5h-1zm6 0h3v5h-3zm9 0h2v4h-2z"/>
+      <path fill="#8d5455" d="M9 11h1v7H9zm22 0h2v9h-2z"/>
+      <path fill="#f66b48" d="M2 20h5v3H2zm10 0h5v3h-5z"/>
+      <path fill="#482447" d="M6 25h8v2H6z"/>
+      <path fill="#9c5670" d="M25 2h12v2H25z"/>
+    </g>
+  </defs>
+  <path fill="#241942" d="M10 16h204v11H10z"/>
+  <use href="#cab"/>
+  <use href="#coach" x="45"/>
+  <use href="#coach" x="90"/>
+  <use href="#coach" x="135"/>
+  <use href="#cab" transform="translate(224 0) scale(-1 1)"/>
+  <path fill="#fffacc" d="M2 20h5v3H2zm10 0h5v3h-5z"/>
+  <path fill="#fff" d="M3 20h3v2H3zm10 0h3v2h-3z"/>
+</svg>
