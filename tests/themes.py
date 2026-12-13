@@ -11,6 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 KEY = b32encode(b"12345678901234567890").decode()  # RFC 6238, Appendix B
+OTHER_KEY = b32encode(b"foobar").decode()  # RFC 4648, Section 10
 PREFERENCE = "totp-now.theme"
 THEMES = ["instrument", "spectrum", "station", "original"]
 
@@ -20,17 +21,66 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
-def check_themes(page, url):
-    errors = []
-    page.on("pageerror", lambda error: errors.append(error))
-    page.on("request", lambda request: check_request(request, url, errors))
+def mock_clipboard(page):
     page.add_init_script("""
-      window.nowMs = 1111111109999;
-      Date.now = () => window.nowMs;
       window.writes = [];
       Object.defineProperty(navigator, 'clipboard', {
         value: { writeText: async text => window.writes.push(text) }
       });
+    """)
+
+
+def check_copy_retry(page, url):
+    mock_clipboard(page)
+    page.clock.install(time=1111111100)
+    page.goto(url)
+    page.clock.pause_at(1111111109)
+    code = page.locator("#code")
+    copy = page.locator("#copy")
+    feedback = page.locator("#feedback")
+    retry = page.locator("#feedback:not(.visually-hidden)", has_text="本次未复制，请再点一次。")
+    page.locator("#secret").fill(KEY)
+    expect(code).to_have_text("081804")
+
+    # Cross the boundary without firing the next countdown tick.
+    page.clock.set_system_time(1111111110)
+    copy.press("Enter")
+    expect(code).to_have_text("050471")
+    expect(copy).to_be_focused()
+    expect(copy).to_have_accessible_name("复制验证码")
+    expect(retry).to_be_visible()
+    page.clock.run_for(1799)
+    expect(retry).to_be_visible()
+    assert page.evaluate("window.writes") == []
+
+    # The original retry timer must not erase the new success feedback.
+    copy.press("Enter")
+    expect(feedback).to_have_text("已复制")
+    page.clock.run_for(1)
+    expect(feedback).to_have_text("已复制")
+    expect(copy).to_have_accessible_name("已复制")
+    assert page.evaluate("window.writes") == ["050471"]
+
+    # In a short landscape viewport the message can fall below the button.
+    page.set_viewport_size({"width": 568, "height": 320})
+    page.clock.set_system_time(1234567890)
+    copy.click()
+    expect(code).to_have_text("005924")
+    expect(retry).to_be_in_viewport(ratio=0.95)
+    page.clock.run_for(1800)
+    expect(feedback).to_be_empty()
+    assert page.evaluate("window.writes") == ["050471"]
+    page.close()
+
+
+def check_themes(page, url):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(error))
+    page.on("request", lambda request: check_request(request, url, errors))
+    mock_clipboard(page)
+    page.add_init_script("""
+      window.nowMs = 1111111109999;
+      Date.now = () => window.nowMs;
       const start = window.setInterval;
       const stop = window.clearInterval;
       window.timers = new Set();
@@ -82,7 +132,7 @@ def check_themes(page, url):
             page.keyboard.press("Enter")
     assert page.evaluate("window.writes") == ["081804"] * len(THEMES)
 
-    # Cross the exact 30-second boundary, then resume a tab with its timer paused.
+    # Cross the exact 30-second boundary.
     # A broken decorative animation must not leave the old code available.
     expect(root).to_have_attribute("data-theme", "spectrum")
     page.evaluate("""() => {
@@ -91,10 +141,56 @@ def check_themes(page, url):
     }""")
     expect(code).to_have_text("050471")
     expect(progress).to_have_js_property("value", 30)
+    expect(page.locator("#feedback")).to_be_empty()
     copy.click()
     assert page.evaluate("window.writes.at(-1)") == "050471"
+
+    # Let the copy click be the first event after rollover. Hold the real
+    # signatures until the input has changed or been cleared.
     page.evaluate("""() => {
       window.paused = true;
+      window.nowMs += 30000;
+      window.writes = [];
+      window.releaseSignatures = [];
+      const sign = crypto.subtle.sign.bind(crypto.subtle);
+      crypto.subtle.sign = async (...args) => {
+        const result = await sign(...args);
+        await new Promise(resolve => window.releaseSignatures.push(resolve));
+        return result;
+      };
+    }""")
+    copy.click()
+    page.wait_for_function("window.releaseSignatures.length === 1")
+    assert page.evaluate("window.writes") == []
+    expect(page.locator("#feedback:not(.visually-hidden)")).to_have_text("验证码正在更新，请重试。")
+    secret.fill(OTHER_KEY)
+    page.wait_for_function("window.releaseSignatures.length === 2")
+    page.evaluate("window.releaseSignatures[0]()")
+    expect(code).to_have_text("正在生成…")
+    expect(page.locator("#feedback")).to_be_empty()
+    expect(copy).to_be_disabled()
+    page.locator("#clear").click()
+    page.evaluate("window.releaseSignatures[1]()")
+    expect(secret).to_have_value("")
+    expect(code).to_be_empty()
+    expect(copy).to_be_disabled()
+    assert page.evaluate("window.writes") == []
+
+    # A result can expire while signing, even without another timer tick.
+    page.evaluate("window.nowMs = 1111111109999")
+    secret.fill(KEY)
+    page.wait_for_function("window.releaseSignatures.length === 3")
+    page.evaluate("""() => {
+      delete crypto.subtle.sign;
+      window.nowMs += 1;
+      window.releaseSignatures[2]();
+    }""")
+    expect(code).to_have_text("050471")
+    expect(copy).to_be_enabled()
+    expect(page.locator("#feedback")).to_have_text("验证码已生成，可复制。")
+
+    # Resume after skipping multiple periods with the timer still paused.
+    page.evaluate("""() => {
       window.nowMs = 1234567890000;
       document.dispatchEvent(new Event('visibilitychange'));
     }""")
@@ -142,13 +238,8 @@ def check_themes(page, url):
 def check_mobile(browser, url):
     page = browser.new_page(is_mobile=True, has_touch=True, reduced_motion="reduce",
                             viewport={"width": 320, "height": 568})
-    page.add_init_script("""
-      Date.now = () => 1234567890000;
-      window.writes = [];
-      Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: async text => window.writes.push(text) }
-      });
-    """)
+    mock_clipboard(page)
+    page.add_init_script("Date.now = () => 1234567890000;")
     page.goto(url)
     secret = page.locator("#secret")
     for name in THEMES:
@@ -176,7 +267,9 @@ def check_mobile(browser, url):
 
 
 def check_request(request, url, errors):
-    if not request.url.startswith(url) or KEY in request.url or KEY in (request.post_data or ""):
+    if not request.url.startswith(url) or any(
+        key in request.url or key in (request.post_data or "") for key in (KEY, OTHER_KEY)
+    ):
         errors.append("Unexpected request or test key in request")
 
 
@@ -187,6 +280,7 @@ if __name__ == "__main__":
         try:
             with pw.chromium.launch(channel="chrome", headless=True) as browser:
                 url = f"http://127.0.0.1:{server.server_port}/"
+                check_copy_retry(browser.new_page(), url)
                 check_themes(browser.new_page(), url)
                 check_mobile(browser, url)
         finally:

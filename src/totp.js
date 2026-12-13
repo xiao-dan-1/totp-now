@@ -1,3 +1,5 @@
+import { counterAt } from './clock.js';
+
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
 export function decodeBase32(text) {
@@ -31,7 +33,7 @@ export function decodeBase32(text) {
 }
 
 export async function generateTotp(subtle, key, timestampMs, config) {
-  const counter = BigInt(Math.floor(timestampMs / (config.periodSeconds * 1000)));
+  const counter = BigInt(counterAt(timestampMs, config.periodSeconds));
   const message = new DataView(new ArrayBuffer(8));
   message.setBigUint64(0, counter);
   const digest = new DataView(await subtle.sign('HMAC', key, message));
