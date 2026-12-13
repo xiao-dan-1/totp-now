@@ -30,16 +30,124 @@ def mock_clipboard(page):
     """)
 
 
-def check_copy_retry(page, url):
+def open_with_clock(page, url):
     mock_clipboard(page)
     page.clock.install(time=1111111100)
     page.goto(url)
     page.clock.pause_at(1111111109)
+
+
+def paste_secret(page, value):
+    # Simulate the post-paste event without using the system clipboard.
+    page.locator("#secret").evaluate("""(field, value) => {
+      field.value = value;
+      field.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+    }""", value)
+
+
+def check_native_mask(page, url):
+    # Native masking must not depend on script execution or a loaded stylesheet.
+    page.route("**/styles.css", lambda route: route.abort())
+    page.route("**/app.js", lambda route: route.abort())
+    page.goto(url)
+    secret = page.locator("#secret")
+    expect(secret).to_be_disabled()
+    expect(secret).to_have_attribute("type", "password")
+    page.unroute("**/app.js")
+    page.reload()
+    expect(secret).to_be_enabled()
+    expect(secret).to_have_attribute("type", "password")
+    secret.fill("000000")
+    expect(secret).to_have_css("-webkit-text-security", "disc")
+    page.close()
+
+
+def check_secret_input(page, url):
+    open_with_clock(page, url)
+    secret = page.locator("#secret")
+    error = page.locator("#error")
+    notice = page.locator("#key-notice")
+    code = page.locator("#code")
+    copy = page.locator("#copy")
+    expect(secret).to_have_attribute("type", "password")
+    paste_secret(page, KEY)
+    expect(code).to_have_text("081804")  # No clock advance for paste.
+    secret.fill(KEY[:1])
+    expect(code).to_be_empty()
+    expect(copy).to_be_disabled()
+    page.clock.run_for(300)
+    expect(error).to_be_empty()
+    secret.fill(KEY[:2])
+    page.clock.run_for(349)
+    expect(code).to_be_empty()
+    secret.fill(KEY[:4])
+    page.clock.run_for(349)
+    expect(error).to_be_empty()
+    page.clock.run_for(1)
+    expect(error).not_to_be_empty()
+
+    secret.dispatch_event("compositionstart")
+    secret.fill(KEY)
+    page.clock.run_for(500)
+    expect(error).to_be_empty()
+    expect(code).to_be_empty()
+    secret.dispatch_event("compositionend")
+    page.clock.run_for(350)
+    expect(code).to_have_text("050471")
+    secret.fill("A0")
+    secret.blur()
+    expect(secret).to_have_attribute("aria-invalid", "true")
+
+    paste_secret(page, "234 567")
+    expect(copy).to_be_enabled()
+    assert not secret.get_attribute("aria-invalid")
+    for name in THEMES:
+        page.select_option("#theme", name)
+        expect(notice).to_contain_text("验证码")
+        expect(notice).to_be_visible()
+        expect(error).to_be_empty()
+        expect(code).to_be_visible()
+        copy.click()
+        expect(page.locator("#feedback")).to_have_text("已复制")
+        expect(notice).to_be_visible()
+    paste_secret(page, "123456")
+    expect(notice).to_be_empty()
+    expect(error).to_contain_text("绑定密钥")
+    expect(secret).to_have_attribute("aria-invalid", "true")
+    expect(copy).to_be_disabled()
+    secret.fill("234567")
+    page.clock.run_for(350)
+    expect(notice).to_contain_text("绑定密钥")
+    secret.fill("A0")
+    expect(notice).to_be_empty()
+    paste_secret(page, KEY)
+    page.clock.run_for(350)
+    expect(notice).to_be_empty()
+    expect(error).to_be_empty()
+    expect(code).to_have_text("050471")
+
+    for action in ["clear", "pagehide"]:
+        secret.fill(OTHER_KEY)
+        if action == "clear":
+            page.locator("#clear").click()
+        else:
+            page.evaluate("window.dispatchEvent(new Event('pagehide'))")
+        page.clock.run_for(500)
+        expect(secret).to_have_value("")
+        expect(code).to_be_empty()
+        expect(copy).to_be_disabled()
+        expect(error).to_be_empty()
+        expect(notice).to_be_empty()
+    page.close()
+
+
+def check_copy_retry(page, url):
+    open_with_clock(page, url)
     code = page.locator("#code")
     copy = page.locator("#copy")
     feedback = page.locator("#feedback")
     retry = page.locator("#feedback:not(.visually-hidden)", has_text="本次未复制，请再点一次。")
-    page.locator("#secret").fill(KEY)
+    paste_secret(page, KEY)
     expect(code).to_have_text("081804")
 
     # Cross the boundary without firing the next countdown tick.
@@ -70,6 +178,61 @@ def check_copy_retry(page, url):
     page.clock.run_for(1800)
     expect(feedback).to_be_empty()
     assert page.evaluate("window.writes") == ["050471"]
+    page.close()
+
+
+def check_pending_copy(page, url):
+    open_with_clock(page, url)
+    page.evaluate("""() => {
+      navigator.clipboard.writeText = text => new Promise((resolve, reject) => {
+        window.finishWrite = () => { window.writes.push(text); resolve(); };
+        window.failWrite = reject;
+      });
+    }""")
+    code = page.locator("#code")
+    copy = page.locator("#copy")
+    feedback = page.locator("#feedback")
+    paste_secret(page, KEY)
+    expect(code).to_have_text("081804")
+    # The write returns after the boundary but before the next timer tick.
+    copy.click()
+    page.clock.set_system_time(1111111110)
+    page.evaluate("finishWrite()")
+    expect(code).to_have_text("050471")
+    expect(feedback).to_contain_text("重新复制")
+    expect(copy).to_have_accessible_name("复制验证码")
+    assert page.evaluate("window.writes") == ["081804"]
+
+    # The shared timer can also refresh the display before the write returns.
+    copy.click()
+    page.clock.set_system_time(1234567890)
+    page.clock.run_for(200)
+    expect(code).to_have_text("005924")
+    page.evaluate("finishWrite()")
+    expect(feedback).to_contain_text("重新复制")
+    assert page.evaluate("window.writes") == ["081804", "050471"]
+
+    copy.click()
+    page.clock.set_system_time(1234567920)
+    page.evaluate("failWrite()")
+    expect(feedback).to_contain_text("复制失败")
+    expect(copy).to_be_enabled()
+    copy.click()
+    page.evaluate("() => { window.rejectFirst = window.failWrite; }")
+    copy.click()
+    page.evaluate("finishWrite()")
+    expect(feedback).to_have_text("已复制")
+    page.evaluate("rejectFirst()")
+    expect(feedback).to_have_text("已复制")
+    copy.click()
+    paste_secret(page, OTHER_KEY)
+    expect(copy).to_be_enabled()
+    page.evaluate("finishWrite()")
+    expect(feedback).to_have_text("验证码已生成，可复制。")
+    copy.click()
+    page.locator("#clear").click()
+    page.evaluate("failWrite()")
+    expect(feedback).to_have_text("密钥已清空。")
     page.close()
 
 
@@ -163,7 +326,7 @@ def check_themes(page, url):
     page.wait_for_function("window.releaseSignatures.length === 1")
     assert page.evaluate("window.writes") == []
     expect(page.locator("#feedback:not(.visually-hidden)")).to_have_text("验证码正在更新，请重试。")
-    secret.fill(OTHER_KEY)
+    paste_secret(page, OTHER_KEY)
     page.wait_for_function("window.releaseSignatures.length === 2")
     page.evaluate("window.releaseSignatures[0]()")
     expect(code).to_have_text("正在生成…")
@@ -178,7 +341,7 @@ def check_themes(page, url):
 
     # A result can expire while signing, even without another timer tick.
     page.evaluate("window.nowMs = 1111111109999")
-    secret.fill(KEY)
+    paste_secret(page, KEY)
     page.wait_for_function("window.releaseSignatures.length === 3")
     page.evaluate("""() => {
       delete crypto.subtle.sign;
@@ -220,6 +383,7 @@ def check_themes(page, url):
     page.route("**/instrument/theme.css", lambda route: route.abort())
     page.reload()
     expect(theme).to_have_value("original")
+    expect(secret).to_have_attribute("type", "password")
     expect(theme.locator("option[value=instrument]")).to_have_js_property("disabled", True)
     page.evaluate("key => localStorage.setItem(key, 'unknown')", PREFERENCE)
     page.reload()
@@ -259,6 +423,25 @@ def check_mobile(browser, url):
                 assert box["x"] >= 0 and box["x"] + box["width"] <= width, (name, width, selector)
             page.locator("#copy").tap()
             assert page.evaluate("window.writes.splice(0)") == ["005924"], (name, width)
+            if width > height:
+                page.evaluate("""() => {
+                  window.write = navigator.clipboard.writeText;
+                  navigator.clipboard.writeText = async () => { throw Error('Denied'); };
+                  window.scrollTo(0, 0);
+                }""")
+                page.locator("#copy").tap()
+                message = page.locator(".copy-failure" if name == "station" else "#feedback")
+                expect(message).to_contain_text("复制失败")
+                for target in [message, page.locator("#code"), page.locator("#copy")]:
+                    expect(target).to_be_in_viewport(ratio=0.95)
+                if width == 568 and name == "original":
+                    # The compact layout fits without scrolling. A shorter viewport needs it.
+                    assert page.evaluate("scrollY") == 0
+                    page.set_viewport_size({"width": width, "height": 275})
+                    page.locator("#copy").tap()
+                    expect(message).to_be_in_viewport(ratio=0.95)
+                    expect(page.locator("#code")).to_be_in_viewport(ratio=0.95)
+                page.evaluate("() => { navigator.clipboard.writeText = window.write; }")
             page.locator("#clear").tap()
             expect(secret).to_have_value("")
             expect(page.locator("#code")).to_be_empty()
@@ -280,7 +463,10 @@ if __name__ == "__main__":
         try:
             with pw.chromium.launch(channel="chrome", headless=True) as browser:
                 url = f"http://127.0.0.1:{server.server_port}/"
+                check_native_mask(browser.new_page(), url)
+                check_secret_input(browser.new_page(), url)
                 check_copy_retry(browser.new_page(), url)
+                check_pending_copy(browser.new_page(), url)
                 check_themes(browser.new_page(), url)
                 check_mobile(browser, url)
         finally:

@@ -54,11 +54,12 @@
               <path d="M14 13a5.5 5.5 0 1 0-3-3L3 18v3h4v-3h3v-2z"/>
               <circle cx="16.75" cy="7.25" r=".75"/>
             </svg>
-            <input id="secret" name="secret" type="text" autocomplete="off" autocapitalize="off" autocorrect="off"
+            <input id="secret" name="secret" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"
               spellcheck="false" maxlength="4096" placeholder="粘贴 Base32 绑定密钥"
-              aria-describedby="secret-hint error privacy" disabled>
+              aria-describedby="secret-hint key-notice error privacy" disabled>
             <button id="clear" class="text-button" type="button" disabled>清空</button>
           </div>
+          <p id="key-notice" class="key-notice" role="status"></p>
           <p id="error" class="error" role="status"></p>
         </div>
 
@@ -116,7 +117,7 @@
           </svg>
           密钥仅在本页处理，不上传、不保存
         </p>
-        <span class="version" translate="no">v0.2.3</span>
+        <span class="version" translate="no">v0.2.4</span>
       </footer>
     </div>
   </main>

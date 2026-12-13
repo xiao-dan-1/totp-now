@@ -20,7 +20,17 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 button:disabled, button[aria-disabled] { cursor: default; }
-input:not(:placeholder-shown) { -webkit-text-security: disc; letter-spacing: .13em; }
+input:not(:placeholder-shown) { letter-spacing: .13em; }
+.key-notice {
+  color: var(--muted, inherit);
+  font-size: .8125rem;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+.key-notice:empty { position: absolute; }
+.key-notice:not(:empty) + .error:empty { display: none; }
 #remaining strong { font-weight: inherit; }
 output {
   white-space: nowrap;

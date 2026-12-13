@@ -113,13 +113,13 @@
   .text-button:hover { color: var(--accent); }
   .text-button:active { color: #83baff; }
 
-  .error, .feedback-slot {
+  .error, .key-notice, .feedback-slot {
     min-height: 4.25em;
     padding-top: .55em;
     font-size: .8125rem;
     line-height: 1.5;
-    color: var(--error);
   }
+  .error, .feedback-slot { color: var(--error); }
   .error { text-wrap: balance; }
   .feedback-slot { text-align: center; }
 
@@ -336,7 +336,7 @@
     .field label { font-size: 1rem; }
     .key-field { margin-top: .15rem; }
     input { padding-block: .37em; }
-    .error { min-height: 3.65em; }
+    .error, .key-notice { min-height: 3.65em; }
     .feedback-slot { min-height: 2.65em; }
     .display { width: min(112%, max(17rem, 88svh - 15.5rem)); margin-block: -1rem; }
     footer { font-size: .75rem; }

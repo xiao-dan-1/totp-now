@@ -27,6 +27,7 @@
   ::selection { color: white; background: var(--focus); }
   .field { grid-area: field; min-width: 0; }
   .field label { display: block; font-weight: 700; margin-bottom: .4em; }
+  .key-notice:not(:empty) { margin-top: .4rem; }
   .key-field { display: flex; align-items: center; min-height: 2.875rem; }
   .key-field:has(input:focus) { outline: 2px solid var(--focus); outline-offset: 2px; }
   .key-field:has([aria-invalid]) { outline: 2px solid var(--alert); }

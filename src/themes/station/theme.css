@@ -335,8 +335,11 @@
     font-weight: 700;
     letter-spacing: .05em;
     gap: .65em;
+    flex-wrap: wrap;
+    row-gap: .35rem;
     margin: 1.6cqi .75cqi 0;
   }
+  .key-notice { flex-basis: 100%; }
   .key-field {
     flex: 1;
     min-width: 0;
@@ -359,7 +362,6 @@
   }
   input:not(:placeholder-shown) { letter-spacing: .25em; }
   input::placeholder {
-    -webkit-text-security: none;
     font-size: max(1rem, 2.7cqi);
     font-weight: 500;
     color: #71607d;
@@ -601,6 +603,7 @@
       margin: 5cqi 0 0;
     }
     .key-field { margin-top: 1.8cqi; }
+    .key-notice:not(:empty) { margin-top: .4rem; }
     .display { padding: 5cqi 0 4cqi; margin-block: 4.2cqi; }
     .code-cell { min-height: max(3rem, 14cqi); }
     output { font-size: 14cqi; }
