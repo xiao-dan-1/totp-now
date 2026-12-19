@@ -94,21 +94,34 @@ function hasStyles(id) {
   }
 }
 
+function themeForDate(nowMs, rotation) {
+  const date = new Date(nowMs);
+  // Count local calendar days, not elapsed 24-hour periods across DST changes.
+  const day = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+  return rotation.at(day % rotation.length);
+}
+
 export function setupThemes(onChange) {
   const picker = document.getElementById('theme');
+  const label = document.getElementById('theme-label');
   const themeColor = document.querySelector('meta[name="theme-color"]');
   const error = document.getElementById('error');
   const field = document.querySelector('.field');
   const cell = document.querySelector('.code-cell');
-  const available = new Set();
+  const daily = new Option('每日轮换', 'daily');
+  const available = [];
+  let today;
+  let currentId;
   let active;
 
+  picker.add(daily);
   for (const [id, theme] of Object.entries(themes)) {
     const option = new Option(theme.name, id);
     option.disabled = !hasStyles(id);
-    if (!option.disabled) available.add(id);
+    if (!option.disabled) available.push(id);
     picker.add(option);
   }
+  const rotation = available.length ? available : ['original'];
 
   function detach() {
     active?.reset();
@@ -117,12 +130,12 @@ export function setupThemes(onChange) {
   }
 
   function activate(id) {
+    if (id === currentId) return;
     detach();
+    currentId = id;
     const theme = themes[id];
     document.documentElement.dataset.theme = id;
     themeColor.content = theme.color;
-    picker.value = id;
-    picker.title = `切换主题（当前为${theme.name}）`;
     if (theme.errorInDisplay) cell.prepend(error);
     else field.append(error);
     try {
@@ -130,17 +143,30 @@ export function setupThemes(onChange) {
     } catch { /* The shared controls also work without the decoration. */ }
   }
 
-  let saved;
+  function sync(nowMs, selectionChanged = false) {
+    const scheduled = themeForDate(nowMs, rotation);
+    if (!selectionChanged && today === scheduled) return;
+    today = scheduled;
+    daily.text = `每日轮换（今日：${themes[today].name}）`;
+
+    // Keep the saved mode separate from the theme currently on screen.
+    const id = daily.selected ? today : picker.value;
+    label.textContent = daily.selected ? '轮换' : '主题';
+    picker.title = daily.selected ? daily.text : `切换主题（当前为${themes[id].name}）`;
+    activate(id);
+  }
+
+  let saved = daily.value;
   try {
-    saved = localStorage.getItem(preference);
+    saved = localStorage.getItem(preference) ?? daily.value;
   } catch { /* Storage may be disabled. */ }
-  const fallback = available.values().next().value ?? 'original';
-  activate(available.has(saved) ? saved : fallback);
+  picker.value = saved === daily.value || available.includes(saved) ? saved : rotation[0];
+  sync(Date.now());
 
   picker.addEventListener('change', () => {
     const id = picker.value;
-    if (!available.has(id)) return;
-    activate(id);
+    if (id !== daily.value && !available.includes(id)) return;
+    sync(Date.now(), true);
     onChange();
     try {
       localStorage.setItem(preference, id);
@@ -148,6 +174,7 @@ export function setupThemes(onChange) {
   });
 
   return {
+    sync,
     update(time) {
       try {
         active?.update(time);

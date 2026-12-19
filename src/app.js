@@ -110,9 +110,10 @@ function start(config, subtle, clipboard) {
   }
 
   function refresh(tick = false) {
+    const nowMs = Date.now();
+    theme.sync(nowMs);
     if (!key) return;
 
-    const nowMs = Date.now();
     const previous = clock;
     clock = clockAt(nowMs, config.periodSeconds, previous, tick);
     const { counter, secondsLeft, ...time } = clock;

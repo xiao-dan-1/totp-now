@@ -236,6 +236,79 @@ def check_pending_copy(page, url):
     page.close()
 
 
+def check_daily_rotation(page, url):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(error))
+    page.on("request", lambda request: check_request(request, url, errors))
+    mock_clipboard(page)
+    # Asia/Shanghai: start a second before local midnight on New Year's Eve.
+    midnight = 1798732800
+    day = 86400
+    page.clock.install(time=midnight - 10)
+    page.goto(url)
+    # Let the spectrum theme's two animation frames run before freezing time.
+    expect(page.locator("canvas")).to_have_count(2)
+    page.clock.pause_at(midnight - 1)
+    root = page.locator("html")
+    picker = page.locator("#theme")
+    code = page.locator("#code")
+    expect(picker).to_have_value("daily")
+    expect(root).to_have_attribute("data-theme", "spectrum")
+    expect(picker.locator("option:checked")).to_contain_text("光谱圆环")
+    paste_secret(page, KEY)
+    expect(code).to_have_text("085668")
+    page.clock.run_for(1200)
+    expect(root).to_have_attribute("data-theme", "station")
+    expect(picker.locator("option:checked")).to_contain_text("像素车站")
+    expect(page.locator("canvas")).to_have_count(0)
+    expect(page.locator("#secret")).to_have_value(KEY)
+    expect(code).to_have_text("421795")
+    page.locator("#copy").click()
+    assert page.evaluate("window.writes") == ["421795"]
+    assert page.evaluate("localStorage.length") == 0
+
+    # The shared clock must also rotate an idle page, without a setup key.
+    page.locator("#clear").click()
+    for offset, name in enumerate(["original", "instrument", "spectrum", "station"], 1):
+        page.clock.set_system_time(midnight + offset * day)
+        page.clock.run_for(200)
+        expect(root).to_have_attribute("data-theme", name)
+        expect(picker).to_have_value("daily")
+        expect(code).to_be_empty()
+
+    # Lock today's theme, skip several days, then opt back into rotation.
+    picker.select_option("station")
+    page.clock.set_system_time(midnight + 7 * day)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(root).to_have_attribute("data-theme", "station")
+    expect(picker).to_have_value("station")
+    picker.select_option("daily")
+    expect(root).to_have_attribute("data-theme", "spectrum")
+    page.reload()
+    expect(picker).to_have_value("daily")
+    expect(root).to_have_attribute("data-theme", "spectrum")
+    page.clock.set_system_time(midnight + 10 * day)
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    expect(root).to_have_attribute("data-theme", "instrument")
+    page.clock.set_system_time(midnight + 11 * day)
+    page.evaluate("window.dispatchEvent(new Event('pageshow'))")
+    expect(root).to_have_attribute("data-theme", "spectrum")
+    assert page.evaluate("({ ...localStorage })") == {PREFERENCE: "daily"}
+    assert page.evaluate("sessionStorage.length") == 0
+
+    page.route("**/instrument/theme.css", lambda route: route.abort())
+    page.reload()
+    expect(picker).to_have_value("daily")
+    expect(picker.locator("option[value=instrument]")).to_have_js_property("disabled", True)
+    # With one stylesheet unavailable the other three still form a full cycle.
+    for offset, name in enumerate(["spectrum", "station", "original", "spectrum"], 11):
+        page.clock.set_system_time(midnight + offset * day)
+        page.clock.run_for(200)
+        expect(root).to_have_attribute("data-theme", name)
+    assert not errors, errors
+    page.close()
+
+
 def check_themes(page, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
@@ -271,7 +344,7 @@ def check_themes(page, url):
             expect(page.locator("canvas")).to_have_count(0)
 
     page.goto(url)
-    expect(theme).to_have_value("original")
+    expect(theme).to_have_value("daily")
     page.keyboard.press("Tab")
     expect(theme).to_be_focused()
     page.keyboard.press("Tab")
@@ -392,7 +465,7 @@ def check_themes(page, url):
       get() { throw new DOMException('Storage unavailable', 'SecurityError'); }
     });""")
     page.reload()
-    expect(theme).to_have_value("original")
+    expect(theme).to_have_value("daily")
     switch("spectrum")
     secret.fill(KEY)
     expect(code).to_have_text("081804")
@@ -467,6 +540,7 @@ if __name__ == "__main__":
                 check_secret_input(browser.new_page(), url)
                 check_copy_retry(browser.new_page(), url)
                 check_pending_copy(browser.new_page(), url)
+                check_daily_rotation(browser.new_page(timezone_id="Asia/Shanghai"), url)
                 check_themes(browser.new_page(), url)
                 check_mobile(browser, url)
         finally:
