@@ -12,6 +12,8 @@
   <link rel="stylesheet" href="./src/themes/instrument/theme.css" data-style="instrument">
   <link rel="stylesheet" href="./src/themes/spectrum/theme.css" data-style="spectrum">
   <link rel="stylesheet" href="./src/themes/station/theme.css" data-style="station">
+  <!-- Resolve the theme after its stylesheets load and before the body can paint. -->
+  <script src="./src/themes.js"></script>
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
@@ -50,7 +52,7 @@
           <label for="secret"><span lang="en" class="original-only">TOTP Secret Key</span><span class="key-label">绑定密钥</span></label>
           <span id="secret-hint" class="visually-hidden">格式为 Base32。</span>
           <div class="key-field">
-            <svg class="icon original-only" viewBox="0 0 24 24" aria-hidden="true">
+            <svg class="icon original-only" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M14 13a5.5 5.5 0 1 0-3-3L3 18v3h4v-3h3v-2z"/>
               <circle cx="16.75" cy="7.25" r=".75"/>
             </svg>
@@ -117,7 +119,7 @@
           </svg>
           密钥仅在本页处理，不上传、不保存
         </p>
-        <span class="version" translate="no">v0.2.5</span>
+        <span class="version" translate="no">v0.2.6</span>
       </footer>
     </div>
   </main>

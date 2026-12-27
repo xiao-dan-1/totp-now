@@ -236,6 +236,38 @@ def check_pending_copy(page, url):
     page.close()
 
 
+def check_initial_theme(page, url):
+    # Local midnight on 2027-01-01 in Shanghai falls on the station theme.
+    page.add_init_script("Date.now = () => 1798732800000;")
+    pending = []
+    page.route("**/app.js", lambda route: pending.append(route))
+
+    def check(selection, theme, color):
+        page.goto(url, wait_until="commit")
+        # Give the browser a chance to paint while the application is still downloading.
+        expect(page.locator("h1")).to_be_visible()
+        expect(page.locator("#secret")).to_be_disabled()
+        root = page.locator("html")
+        initial = root.get_attribute("data-theme")
+        initial_color = page.locator("meta[name=theme-color]").get_attribute("content")
+        pending.pop().continue_()
+        page.wait_for_load_state()
+        assert (initial, initial_color) == (theme, color), (selection, initial, initial_color)
+        expect(root).to_have_attribute("data-theme", theme)
+        expect(page.locator("#theme")).to_have_value(selection)
+        expect(page.locator("#secret")).to_be_enabled()
+
+    check("daily", "station", "#29194d")
+    assert page.evaluate("localStorage.length") == 0
+    page.select_option("#theme", "instrument")
+    check("instrument", "instrument", "#d6d5d4")
+    page.select_option("#theme", "daily")
+    check("daily", "station", "#29194d")
+    page.route("**/station/theme.css", lambda route: route.abort())
+    check("daily", "spectrum", "#020410")
+    page.close()
+
+
 def check_daily_rotation(page, url):
     errors = []
     page.on("pageerror", lambda error: errors.append(error))
@@ -540,6 +572,7 @@ if __name__ == "__main__":
                 check_secret_input(browser.new_page(), url)
                 check_copy_retry(browser.new_page(), url)
                 check_pending_copy(browser.new_page(), url)
+                check_initial_theme(browser.new_page(timezone_id="Asia/Shanghai"), url)
                 check_daily_rotation(browser.new_page(timezone_id="Asia/Shanghai"), url)
                 check_themes(browser.new_page(), url)
                 check_mobile(browser, url)

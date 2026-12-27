@@ -1,7 +1,6 @@
 import { clockAt, counterAt } from './clock.js';
 import { expiryWarningSeconds, loadConfig } from './config.js';
 import { decodeBase32, generateTotp } from './totp.js';
-import { setupThemes } from './themes.js';
 
 const secret = document.getElementById('secret');
 const clearButton = document.getElementById('clear');
